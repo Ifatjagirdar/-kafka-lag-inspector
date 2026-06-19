@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!--
+  templates/index.html — Kafka Lag Inspector Dashboard
+  Built by Ifat Jagirdar — github.com/ifat-jagirdar
+
+  This is a single-page dashboard that polls /api/metrics every 5 seconds
+  and updates the DOM in place. No frontend framework — pure vanilla JS.
+  The backend passes `broker` from Flask via Jinja2 template rendering.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kafka Lag Inspector</title>
+
+  <!--
+    Chart.js — for the lag history sparkline chart.
+    Loaded from cdnjs (no npm, no build step — zero setup friction for demo).
+  -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<!-- ============================================================
+  TOP BAR — broker address, connection status, last polled time
+  ============================================================ -->
+<header class="topbar">
+  <div class="brand">
+    <!-- Animated green dot = broker connected, red = disconnected -->
+    <span class="status-dot" id="status-dot"></span>
+    <span class="brand-name">kafka-lag-inspector</span>
+  </div>
+
+  <div class="topbar-right">
+    <!-- The broker address is injected by Flask from the environment variable -->
+    <span class="broker-label" id="broker-label">{{ broker }}</span>
+
+    <!-- Connection status badge — updated by JavaScript on each poll -->
+    <span class="badge" id="conn-badge">connecting...</span>
+
+    <!-- Warning count badge — hidden when everything is healthy -->
+    <span class="badge badge-warn" id="warn-badge" style="display:none">0 warnings</span>
+
+    <!-- Timestamp of the most recent successful poll -->
+    <span class="last-polled" id="last-polled">—</span>
+
+    <!-- Manual refresh button — re-polls immediately without waiting for the 5s timer -->
+    <button class="btn-refresh" id="btn-refresh" title="Refresh now">
+      &#8635; refresh
+    </button>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- ============================================================
+    METRIC CARDS — four summary numbers at the top of the page
+    ============================================================ -->
+  <section class="metric-grid">
+
+    <div class="metric-card">
+      <div class="metric-label">Total topics</div>
+      <div class="metric-val" id="m-topics">—</div>
+      <div class="metric-sub" id="m-topics-sub">fetching...</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Consumer groups</div>
+      <div class="metric-val" id="m-groups">—</div>
+      <div class="metric-sub" id="m-groups-sub">fetching...</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Total lag</div>
+      <!-- The lag value gets a warning color class when it's high -->
+      <div class="metric-val" id="m-lag">—</div>
+      <div class="metric-sub">across all consumer groups</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Messages / sec</div>
+      <div class="metric-val" id="m-mps">—</div>
+      <div class="metric-sub">last 5s throughput</div>
+    </div>
+
+  </section>
+
+  <!-- ============================================================
+    TOPIC TABLE — one row per topic with lag bar and status pill
+    ============================================================ -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Topics</h2>
+      <!-- Sort control — JavaScript re-renders the table when changed -->
+      <select class="sort-select" id="topic-sort">
+        <option value="name">Sort by name</option>
+        <option value="lag">Sort by lag</option>
+        <option value="status">Sort by status</option>
+        <option value="mps">Sort by throughput</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table" id="topic-table">
+        <thead>
+          <tr>
+            <th>Topic name</th>
+            <th>Partitions</th>
+            <th>Replication</th>
+            <th>Msgs / sec</th>
+            <!-- Lag column — most important, shown as a bar + number -->
+            <th>Consumer lag</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <!-- tbody is populated entirely by JavaScript — see app.js renderTopics() -->
+        <tbody id="topic-tbody">
+          <tr>
+            <td colspan="6" class="loading-row">Connecting to Kafka broker...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================
+    LAG HISTORY CHART — sparkline for selected topic + group
+    ============================================================ -->
+  <section class="panel" id="chart-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Lag history</h2>
+      <!-- Label showing which topic+group the chart is displaying -->
+      <span class="chart-subtitle" id="chart-subtitle">
+        click a topic row to view lag history
+      </span>
+    </div>
+    <!--
+      Chart.js renders into this canvas element.
+      Height is controlled by CSS — Chart.js respects it.
+    -->
+    <canvas id="lag-chart" height="80"></canvas>
+  </section>
+
+  <!-- ============================================================
+    CONSUMER GROUP CARDS — one card per consumer group
+    ============================================================ -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Consumer groups</h2>
+    </div>
+    <!-- Cards are injected by JavaScript — see app.js renderConsumerGroups() -->
+    <div class="group-grid" id="group-grid">
+      <div class="loading-row">Connecting to Kafka broker...</div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+    DEMO MODE NOTICE — shown when broker is unreachable
+    Includes a button to load simulated data so the dashboard is
+    fully functional for screenshots / demos without a real Kafka.
+    ============================================================ -->
+  <div class="demo-banner" id="demo-banner" style="display:none">
+    <span>
+      &#9888; Cannot reach Kafka broker at <strong id="demo-broker"></strong>.
+      Showing simulated data for demo purposes.
+    </span>
+    <button class="btn-demo" id="btn-demo">Load demo data</button>
+  </div>
+
+</main>
+
+<!-- Load our JavaScript — deferred to run after DOM is ready -->
+<script src="/static/js/app.js"></script>
+
+</body>
+</html>

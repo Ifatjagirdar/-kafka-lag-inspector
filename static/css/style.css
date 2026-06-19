@@ -1,0 +1,524 @@
+/* ============================================================================
+   static/css/style.css — Kafka Lag Inspector styles
+   
+   Design philosophy: clean, professional, readable at a glance.
+   Color coding is semantic:
+     green  = healthy (lag = 0 or very low)
+     amber  = warning (lag growing, above threshold)
+     red    = critical (DLT has messages, consumer stopped)
+   ============================================================================ */
+
+/* ---- Reset & base ---- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* CSS custom properties (variables) — change these to retheme the whole app */
+:root {
+  --color-bg:          #f8f9fb;   /* page background — very light grey */
+  --color-surface:     #ffffff;   /* card / panel background */
+  --color-border:      #e5e7eb;   /* borders and dividers */
+  --color-text:        #111827;   /* primary text — near black */
+  --color-text-muted:  #6b7280;   /* secondary text — medium grey */
+  --color-text-faint:  #9ca3af;   /* tertiary text — light grey */
+
+  /* Semantic status colors */
+  --color-green:       #1D9E75;   /* healthy */
+  --color-green-bg:    #E1F5EE;
+  --color-green-text:  #085041;
+
+  --color-amber:       #EF9F27;   /* warning / lagging */
+  --color-amber-bg:    #FAEEDA;
+  --color-amber-text:  #633806;
+
+  --color-red:         #E24B4A;   /* critical / DLT alert */
+  --color-red-bg:      #FCEBEB;
+  --color-red-text:    #791F1F;
+
+  --color-blue:        #378ADD;   /* informational */
+  --color-blue-bg:     #E6F1FB;
+  --color-blue-text:   #0C447C;
+
+  /* Layout */
+  --radius-sm:  6px;
+  --radius-md:  8px;
+  --radius-lg:  12px;
+  --shadow:     0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  min-height: 100vh;
+}
+
+/* ============================================================================
+   TOP BAR
+   ============================================================================ */
+
+.topbar {
+  /* Sticky header stays visible while scrolling */
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  height: 52px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  letter-spacing: -0.01em;
+}
+
+/* Animated status dot — pulses green when connected */
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-green);
+  /* animation defined in class .status-dot.connected below */
+}
+
+.status-dot.connected {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.status-dot.disconnected {
+  background: var(--color-red);
+  animation: none;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.broker-label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+}
+
+.last-polled {
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+
+/* Generic badge */
+.badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-green-bg);
+  color: var(--color-green-text);
+}
+
+.badge.disconnected {
+  background: var(--color-red-bg);
+  color: var(--color-red-text);
+}
+
+.badge-warn {
+  background: var(--color-amber-bg);
+  color: var(--color-amber-text);
+}
+
+.btn-refresh {
+  padding: 5px 12px;
+  font-size: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+}
+
+.btn-refresh:hover {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* ============================================================================
+   MAIN LAYOUT
+   ============================================================================ */
+
+.main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ============================================================================
+   METRIC CARDS — four summary numbers
+   ============================================================================ */
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.metric-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+}
+
+.metric-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.metric-val {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+/* Amber color for high lag values */
+.metric-val.warn { color: var(--color-amber); }
+.metric-val.crit { color: var(--color-red);   }
+
+.metric-sub {
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+
+/* ============================================================================
+   PANELS — sections with header and content
+   ============================================================================ */
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;  /* clips table borders at rounded corners */
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.sort-select {
+  font-size: 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.chart-subtitle {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ============================================================================
+   DATA TABLE — topics list
+   ============================================================================ */
+
+.table-wrap {
+  overflow-x: auto;  /* horizontal scroll on narrow screens */
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-align: left;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.data-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.data-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Row hover — makes the table feel interactive */
+.data-table tbody tr {
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.data-table tbody tr:hover td {
+  background: var(--color-bg);
+}
+
+/* Selected row highlight — shows which row's sparkline is displayed */
+.data-table tbody tr.selected td {
+  background: var(--color-blue-bg);
+}
+
+.topic-name {
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+  font-size: 12px;
+}
+
+.dlt-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--color-red-bg);
+  color: var(--color-red-text);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ---- Lag bar ---- */
+.lag-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The grey background track */
+.lag-bar-bg {
+  flex: 1;
+  max-width: 120px;
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+/* The colored fill — width set by JS as a percentage of max lag */
+.lag-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease;  /* smooth animation on data update */
+}
+
+/* Color the bar based on lag severity */
+.lag-bar-fill.ok   { background: var(--color-green); }
+.lag-bar-fill.warn { background: var(--color-amber); }
+.lag-bar-fill.crit { background: var(--color-red);   }
+
+.lag-num {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  min-width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;  /* keeps numbers aligned as they change */
+}
+
+/* ---- Status pills ---- */
+.status-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.pill-ok   { background: var(--color-green-bg); color: var(--color-green-text); }
+.pill-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.pill-crit { background: var(--color-red-bg);   color: var(--color-red-text);   }
+.pill-idle { background: var(--color-bg);        color: var(--color-text-faint); border: 1px solid var(--color-border); }
+
+/* ============================================================================
+   LAG HISTORY CHART
+   ============================================================================ */
+
+#lag-chart {
+  display: block;
+  width: 100%;
+  padding: 12px 18px 16px;
+}
+
+/* ============================================================================
+   CONSUMER GROUP CARDS
+   ============================================================================ */
+
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.group-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+/* Left border color indicates group health */
+.group-card.healthy  { border-left: 3px solid var(--color-green); }
+.group-card.lagging  { border-left: 3px solid var(--color-amber); }
+.group-card.idle     { border-left: 3px solid var(--color-border); }
+
+.group-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.group-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+  /* Truncate long group IDs with ellipsis */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+.group-card-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.group-card-row:last-child {
+  border-bottom: none;
+}
+
+.group-card-row .row-label {
+  color: var(--color-text-muted);
+}
+
+.group-card-row .row-val {
+  color: var(--color-text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   DEMO BANNER
+   ============================================================================ */
+
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: var(--color-amber-bg);
+  border: 1px solid var(--color-amber);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  color: var(--color-amber-text);
+}
+
+.btn-demo {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--color-amber);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-amber-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-demo:hover {
+  background: var(--color-amber-bg);
+}
+
+/* ============================================================================
+   LOADING / EMPTY STATES
+   ============================================================================ */
+
+.loading-row {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--color-text-faint);
+  font-size: 13px;
+}
+
+/* ============================================================================
+   RESPONSIVE — collapse to 2-column metric grid on narrow screens
+   ============================================================================ */
+
+@media (max-width: 768px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .main {
+    padding: 16px;
+  }
+
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .broker-label {
+    display: none;  /* hide broker address on small screens — saves space */
+  }
+}

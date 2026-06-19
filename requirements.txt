@@ -1,0 +1,9 @@
+# Web framework — serves the dashboard HTML and /api/* endpoints
+flask>=3.0.0
+
+# Kafka client — AdminClient, KafkaConsumer for offset queries
+kafka-python>=2.0.2
+
+# Production WSGI server (replaces Flask dev server)
+# Run with: gunicorn -w 1 -b 0.0.0.0:5000 app:app
+gunicorn>=21.2.0

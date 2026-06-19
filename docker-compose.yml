@@ -1,0 +1,71 @@
+# =============================================================================
+# docker-compose.yml — Run Kafka + the dashboard with one command
+#
+# USAGE:
+#   docker-compose up -d        # start everything in background
+#   open http://localhost:5000  # view the dashboard
+#   docker-compose down         # stop and remove containers
+# =============================================================================
+
+version: "3.9"
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # Zookeeper — Kafka's coordination service (required for Kafka < 4.0)
+  # ---------------------------------------------------------------------------
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: kafka-lag-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  # ---------------------------------------------------------------------------
+  # Kafka broker — accessible at localhost:9092
+  # ---------------------------------------------------------------------------
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka-lag-kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ---------------------------------------------------------------------------
+  # Kafka Lag Inspector — the dashboard app
+  # ---------------------------------------------------------------------------
+  dashboard:
+    build: .
+    container_name: kafka-lag-dashboard
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      # Connect to the Kafka container using Docker's internal network hostname
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Lag above this triggers "lagging" status (default 100)
+      LAG_WARN_THRESHOLD: "100"
+      FLASK_DEBUG: "false"
+    ports:
+      # Dashboard available at http://localhost:5000
+      - "5000:5000"
+    # Restart if the container crashes (e.g. Kafka not ready yet)
+    restart: unless-stopped
